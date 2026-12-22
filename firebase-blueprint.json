@@ -1,0 +1,487 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated workspace owner account profile",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "preferredLanguage": { "type": "string", "enum": ["en", "ur"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "email", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "TeamRole": {
+      "title": "TeamRole",
+      "description": "Team member and role-based access control entry",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "memberName": { "type": "string" },
+        "email": { "type": "string" },
+        "mobileNumber": { "type": "string" },
+        "roleName": { "type": "string", "enum": ["Owner", "Accountant", "Manager", "Staff"] },
+        "canManageInvoices": { "type": "boolean" },
+        "canManageQuotations": { "type": "boolean" },
+        "canManagePayments": { "type": "boolean" },
+        "canManageCustomers": { "type": "boolean" },
+        "canManageItems": { "type": "boolean" },
+        "canViewReports": { "type": "boolean" },
+        "canManageSettings": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "memberName", "roleName", "isActive", "createdAt", "updatedAt"]
+    },
+    "CompanySettings": {
+      "title": "CompanySettings",
+      "description": "MAS Engineering company profile, branding, bank details, and terms",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyName": { "type": "string" },
+        "officeAddress": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "ntn": { "type": "string" },
+        "bankName": { "type": "string" },
+        "branchName": { "type": "string" },
+        "accountTitle": { "type": "string" },
+        "accountNumber": { "type": "string" },
+        "iban": { "type": "string" },
+        "upiId": { "type": "string" },
+        "paymentQrEnabled": { "type": "boolean" },
+        "customQrCodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "providerName": { "type": "string" },
+              "accountTitle": { "type": "string" },
+              "accountNumber": { "type": "string" },
+              "qrImageBase64": { "type": "string" },
+              "isActive": { "type": "boolean" }
+            }
+          }
+        },
+        "defaultQrId": { "type": "string" },
+        "paymentInstructions": { "type": "string" },
+        "authorizedPerson": { "type": "string" },
+        "termsAndConditions": { "type": "string" },
+        "agreementStatement": { "type": "string" },
+        "logoBase64": { "type": "string" },
+        "signatureBase64": { "type": "string" },
+        "stampBase64": { "type": "string" },
+        "autoAttachStamp": { "type": "boolean" },
+        "titleFontFamily": { "type": "string" },
+        "titleFontSize": { "type": "number" },
+        "titleFontWeight": { "type": "string" },
+        "titleColorHex": { "type": "string" },
+        "titleBannerBase64": { "type": "string" },
+        "invoiceLayoutStyle": { "type": "string" },
+        "invoicePrimaryColorHex": { "type": "string" },
+        "invoiceSecondaryColorHex": { "type": "string" },
+        "invoiceAccentColorHex": { "type": "string" },
+        "invoiceBgTintHex": { "type": "string" },
+        "watermarkEnabled": { "type": "boolean" },
+        "autoDailyBackupEnabled": { "type": "boolean" },
+        "backupFrequency": { "type": "string" },
+        "backupRetentionDays": { "type": "integer" },
+        "lastAutoBackupDate": { "type": "string" },
+        "lastBackupAt": { "type": "string" },
+        "remindersEnabled": { "type": "boolean" },
+        "reminderDaysBefore": { "type": "integer" },
+        "reminderDaysAfter": { "type": "integer" },
+        "reminderEmailEnabled": { "type": "boolean" },
+        "reminderWhatsappEnabled": { "type": "boolean" },
+        "reminderEmailTemplate": { "type": "string" },
+        "reminderWhatsappTemplate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyName", "officeAddress", "email", "phone", "ntn", "authorizedPerson", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Client organization or individual customer record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "customerCode": { "type": "string" },
+        "customerName": { "type": "string" },
+        "companyName": { "type": "string" },
+        "contactPerson": { "type": "string" },
+        "mobileNumber": { "type": "string" },
+        "whatsappNumber": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "ntn": { "type": "string" },
+        "recurring": { "type": "boolean" },
+        "previousBalance": { "type": "number" },
+        "totalInvoices": { "type": "integer" },
+        "totalPayments": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "customerCode", "customerName", "mobileNumber", "previousBalance", "totalInvoices", "totalPayments", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Category for items and engineering services",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "createdAt", "updatedAt"]
+    },
+    "CatalogItem": {
+      "title": "CatalogItem",
+      "description": "Item or engineering service in catalog",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "itemCode": { "type": "string" },
+        "itemName": { "type": "string" },
+        "description": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "categoryName": { "type": "string" },
+        "unit": { "type": "string" },
+        "purchasePrice": { "type": "number" },
+        "salePrice": { "type": "number" },
+        "taxPercentage": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "itemCode", "itemName", "unit", "purchasePrice", "salePrice", "taxPercentage", "isActive", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Customer invoice document header and financial totals",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "invoiceNumber": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerCompany": { "type": "string" },
+        "customerAddress": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "customerNtn": { "type": "string" },
+        "issueDate": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "netAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "advancePayment": { "type": "number" },
+        "advanceEntries": { "type": "array" },
+        "previousBalance": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "remainingDue": { "type": "number" },
+        "paymentMethod": { "type": "string" },
+        "paymentStatus": { "type": "string", "enum": ["paid", "partial", "unpaid", "overdue"] },
+        "notes": { "type": "string" },
+        "sourceQuotationId": { "type": "string" },
+        "signatureBase64": { "type": "string" },
+        "signedBy": { "type": "string" },
+        "signedAt": { "type": "string" },
+        "stampBase64": { "type": "string" },
+        "paymentProofBase64": { "type": "string" },
+        "transactionId": { "type": "string" },
+        "paymentProofProvider": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "yearKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "invoiceNumber", "customerId", "customerName", "issueDate", "dueDate", "subtotal", "discount", "taxAmount", "netAmount", "totalAmount", "advancePayment", "previousBalance", "amountPaid", "remainingDue", "paymentStatus", "createdAt", "updatedAt"]
+    },
+    "InvoiceItem": {
+      "title": "InvoiceItem",
+      "description": "Line item belonging to an invoice",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "invoiceId": { "type": "string" },
+        "catalogItemId": { "type": "string" },
+        "itemName": { "type": "string" },
+        "description": { "type": "string" },
+        "unit": { "type": "string" },
+        "unitPrice": { "type": "number" },
+        "quantity": { "type": "number" },
+        "lineAmount": { "type": "number" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "invoiceId", "itemName", "unitPrice", "quantity", "lineAmount", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "Quotation": {
+      "title": "Quotation",
+      "description": "Customer quotation document header and financial totals",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "quotationNumber": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerCompany": { "type": "string" },
+        "customerAddress": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "customerNtn": { "type": "string" },
+        "quotationDate": { "type": "string" },
+        "validUntil": { "type": "string" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "grandTotal": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "sent", "pending", "accepted", "rejected", "converted"] },
+        "termsAndConditions": { "type": "string" },
+        "notes": { "type": "string" },
+        "convertedInvoiceId": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "yearKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "quotationNumber", "customerId", "customerName", "quotationDate", "validUntil", "subtotal", "discount", "taxAmount", "grandTotal", "status", "createdAt", "updatedAt"]
+    },
+    "QuotationItem": {
+      "title": "QuotationItem",
+      "description": "Line item belonging to a quotation",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "quotationId": { "type": "string" },
+        "catalogItemId": { "type": "string" },
+        "itemName": { "type": "string" },
+        "description": { "type": "string" },
+        "unit": { "type": "string" },
+        "unitPrice": { "type": "number" },
+        "quantity": { "type": "number" },
+        "lineAmount": { "type": "number" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "quotationId", "itemName", "unitPrice", "quantity", "lineAmount", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Payment transaction recorded against an invoice",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "invoiceId": { "type": "string" },
+        "invoiceNumber": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["Cash", "Bank Transfer", "Cheque", "Online Payment", "Other"] },
+        "paymentDate": { "type": "string" },
+        "referenceNo": { "type": "string" },
+        "notes": { "type": "string" },
+        "receiptId": { "type": "string" },
+        "receiptNumber": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "invoiceId", "invoiceNumber", "customerId", "customerName", "amount", "paymentMethod", "paymentDate", "receiptNumber", "createdAt", "updatedAt"]
+    },
+    "PaymentReceipt": {
+      "title": "PaymentReceipt",
+      "description": "Immutable payment receipt issued upon payment",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "receiptNumber": { "type": "string" },
+        "paymentId": { "type": "string" },
+        "invoiceId": { "type": "string" },
+        "invoiceNumber": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "amountPaid": { "type": "number" },
+        "remainingBalance": { "type": "number" },
+        "paymentMethod": { "type": "string" },
+        "paymentDate": { "type": "string" },
+        "referenceNo": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "receiptNumber", "paymentId", "invoiceId", "invoiceNumber", "customerId", "customerName", "amountPaid", "remainingBalance", "paymentMethod", "paymentDate", "createdAt"]
+    },
+    "CustomerLedgerEntry": {
+      "title": "CustomerLedgerEntry",
+      "description": "Immutable debit/credit ledger entry per customer",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "entryType": { "type": "string", "enum": ["invoice", "payment", "opening_balance", "adjustment"] },
+        "referenceId": { "type": "string" },
+        "referenceNumber": { "type": "string" },
+        "description": { "type": "string" },
+        "debitAmount": { "type": "number" },
+        "creditAmount": { "type": "number" },
+        "runningBalance": { "type": "number" },
+        "entryDate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "customerId", "customerName", "entryType", "referenceNumber", "debitAmount", "creditAmount", "runningBalance", "entryDate", "createdAt"]
+    },
+    "DocumentSequence": {
+      "title": "DocumentSequence",
+      "description": "Atomic sequence counter for unique document numbering",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "docType": { "type": "string", "enum": ["invoice", "quotation", "receipt", "customer", "item"] },
+        "prefix": { "type": "string" },
+        "nextNumber": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "docType", "prefix", "nextNumber", "createdAt", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable audit log for user actions",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "entityType": { "type": "string" },
+        "entityId": { "type": "string" },
+        "summary": { "type": "string" },
+        "timestampStr": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "actorEmail", "actorRole", "action", "entityType", "summary", "timestampStr", "createdAt"]
+    },
+    "CloudBackupRecord": {
+      "title": "CloudBackupRecord",
+      "description": "Automatic daily or manual cloud snapshot stored in Firestore",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "backupDate": { "type": "string" },
+        "backupTimeLabel": { "type": "string" },
+        "backupType": { "type": "string", "enum": ["auto_daily", "manual_cloud"] },
+        "recordCount": { "type": "integer" },
+        "invoiceCount": { "type": "integer" },
+        "quotationCount": { "type": "integer" },
+        "customerCount": { "type": "integer" },
+        "payloadJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "backupDate", "backupType", "recordCount", "payloadJson", "createdAt"]
+    },
+    "PaymentReminderLog": {
+      "title": "PaymentReminderLog",
+      "description": "Audit log for email and WhatsApp payment reminders sent before and after due date",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "invoiceId": { "type": "string" },
+        "invoiceNumber": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "channel": { "type": "string", "enum": ["email", "whatsapp", "local_alert"] },
+        "triggerStage": { "type": "string", "enum": ["before_due", "on_due", "overdue"] },
+        "daysOffset": { "type": "integer" },
+        "recipient": { "type": "string" },
+        "messagePreview": { "type": "string" },
+        "status": { "type": "string", "enum": ["sent", "dismissed"] },
+        "reminderDate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "invoiceId", "invoiceNumber", "customerName", "channel", "triggerStage", "daysOffset", "status", "reminderDate", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile document"
+    },
+    "/users/{userId}/roles/{roleId}": {
+      "schema": { "$ref": "#/entities/TeamRole" },
+      "description": "Team member roles and permissions"
+    },
+    "/users/{userId}/company_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CompanySettings" },
+      "description": "Company branding, bank details, and terms"
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer directory and balances"
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Item and service categories"
+    },
+    "/users/{userId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/CatalogItem" },
+      "description": "Items and engineering services catalog"
+    },
+    "/users/{userId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Invoices header records"
+    },
+    "/users/{userId}/invoice_items/{itemId}": {
+      "schema": { "$ref": "#/entities/InvoiceItem" },
+      "description": "Line items linked to invoices"
+    },
+    "/users/{userId}/quotations/{quotationId}": {
+      "schema": { "$ref": "#/entities/Quotation" },
+      "description": "Quotations header records"
+    },
+    "/users/{userId}/quotation_items/{itemId}": {
+      "schema": { "$ref": "#/entities/QuotationItem" },
+      "description": "Line items linked to quotations"
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Payments recorded against invoices"
+    },
+    "/users/{userId}/payment_receipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/PaymentReceipt" },
+      "description": "Immutable payment receipts"
+    },
+    "/users/{userId}/customer_ledger/{entryId}": {
+      "schema": { "$ref": "#/entities/CustomerLedgerEntry" },
+      "description": "Immutable customer debit/credit ledger entries"
+    },
+    "/users/{userId}/document_sequences/{seqId}": {
+      "schema": { "$ref": "#/entities/DocumentSequence" },
+      "description": "Document sequence counters"
+    },
+    "/users/{userId}/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Immutable audit activity logs"
+    },
+    "/users/{userId}/cloud_backups/{backupId}": {
+      "schema": { "$ref": "#/entities/CloudBackupRecord" },
+      "description": "Cloud backup snapshots stored in Firestore"
+    },
+    "/users/{userId}/payment_reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/PaymentReminderLog" },
+      "description": "Audit log of dispatched email and WhatsApp payment reminders"
+    }
+  }
+}

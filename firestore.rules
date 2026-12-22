@@ -1,0 +1,663 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'asifkhan2727280@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isReqString(data, key, minLen, maxLen) {
+      return (key in data) && data[key] is string && data[key].size() >= minLen && data[key].size() <= maxLen;
+    }
+
+    function isReqNumber(data, key) {
+      return (key in data) && (data[key] is int || data[key] is float);
+    }
+
+    function isValidTimestampsCreate(data) {
+      return ('createdAt' in data) && data.createdAt is timestamp && data.createdAt <= request.time &&
+             ('updatedAt' in data) && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTimestampsUpdate(data, oldData) {
+      return data.createdAt == oldData.createdAt &&
+             ('updatedAt' in data) && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data) {
+      return isReqString(data, 'userId', 1, 128) &&
+             isReqString(data, 'displayName', 1, 120) &&
+             isReqString(data, 'email', 3, 200) &&
+             isOptString(data, 'phone', 40) &&
+             isReqString(data, 'preferredLanguage', 2, 5) &&
+             data.preferredLanguage in ['en', 'ur'];
+    }
+
+    function isValidTeamRole(data) {
+      return isReqString(data, 'userId', 1, 128) &&
+             isReqString(data, 'memberName', 1, 120) &&
+             isOptString(data, 'email', 200) &&
+             isOptString(data, 'mobileNumber', 40) &&
+             isReqString(data, 'roleName', 3, 30) &&
+             data.roleName in ['Owner', 'Accountant', 'Manager', 'Staff'] &&
+             data.canManageInvoices is bool &&
+             data.canManageQuotations is bool &&
+             data.canManagePayments is bool &&
+             data.canManageCustomers is bool &&
+             data.canManageItems is bool &&
+             data.canViewReports is bool &&
+             data.canManageSettings is bool &&
+             data.isActive is bool;
+    }
+
+    function isValidCompanySettings(data) {
+      return isReqString(data, 'userId', 1, 128) &&
+             isReqString(data, 'companyName', 1, 160) &&
+             data.get('officeAddress', '') is string &&
+             data.get('email', '') is string &&
+             data.get('phone', '') is string &&
+             data.get('ntn', '') is string &&
+             data.get('authorizedPerson', '') is string &&
+             data.get('upiId', '') is string &&
+             data.get('paymentQrEnabled', true) is bool &&
+             data.get('customQrCodes', []) is list &&
+             data.get('customQrCodes', []).size() <= 10 &&
+             data.get('defaultQrId', 'meezan_builtin') is string &&
+             data.get('defaultQrId', 'meezan_builtin').size() <= 80 &&
+             data.get('logoBase64', '').size() <= 400000 &&
+             data.get('signatureBase64', '').size() <= 400000 &&
+             data.get('stampBase64', '').size() <= 400000 &&
+             data.get('autoAttachStamp', true) is bool &&
+             data.get('titleBannerBase64', '').size() <= 400000 &&
+             data.get('titleFontSize', 22) is number &&
+             data.get('titleFontSize', 22) >= 10 &&
+             data.get('titleFontSize', 22) <= 60 &&
+             data.get('watermarkEnabled', true) is bool &&
+              data.get('autoDailyBackupEnabled', true) is bool &&
+              data.get('backupRetentionDays', 30) is int &&
+              data.get('remindersEnabled', true) is bool &&
+              data.get('reminderDaysBefore', 3) is int &&
+              data.get('reminderDaysAfter', 3) is int &&
+              data.get('reminderEmailEnabled', true) is bool &&
+              data.get('reminderWhatsappEnabled', true) is bool &&
+              data.get('reminderEmailTemplate', '') is string &&
+              data.get('reminderWhatsappTemplate', '') is string &&
+              data.keys().hasOnly([
+                'userId', 'companyName', 'officeAddress', 'email', 'phone', 'ntn',
+                'bankName', 'branchName', 'accountTitle', 'accountNumber', 'iban',
+                'upiId', 'paymentQrEnabled', 'customQrCodes', 'defaultQrId',
+                'paymentInstructions', 'authorizedPerson', 'termsAndConditions',
+                'agreementStatement', 'logoBase64', 'signatureBase64', 'stampBase64', 'autoAttachStamp',
+                'titleFontFamily', 'titleFontSize', 'titleFontWeight', 'titleColorHex', 'titleBannerBase64',
+                'invoiceLayoutStyle', 'invoicePrimaryColorHex', 'invoiceSecondaryColorHex',
+                'invoiceAccentColorHex', 'invoiceBgTintHex', 'watermarkEnabled',
+                'autoDailyBackupEnabled', 'backupFrequency', 'backupRetentionDays', 'lastAutoBackupDate',
+                'lastBackupAt',
+                'remindersEnabled', 'reminderDaysBefore', 'reminderDaysAfter',
+                'reminderEmailEnabled', 'reminderWhatsappEnabled',
+                'reminderEmailTemplate', 'reminderWhatsappTemplate',
+                'createdAt', 'updatedAt'
+              ]);
+     }
+
+    function isValidCustomer(data) {
+      return isReqString(data, 'userId', 1, 128) &&
+             isReqString(data, 'customerCode', 1, 40) &&
+             isReqString(data, 'customerName', 1, 160) &&
+             isOptString(data, 'companyName', 160) &&
+             isOptString(data, 'contactPerson', 120) &&
+             isReqString(data, 'mobileNumber', 0, 40) &&
+             isOptString(data, 'whatsappNumber', 40) &&
+             isOptString(data, 'email', 200) &&
+             isOptString(data, 'address', 500) &&
+             isOptString(data, 'ntn', 60) &&
+             (!('recurring' in data) || data.recurring is bool) &&
+             isReqNumber(data, 'previousBalance') &&
+             data.totalInvoices is int && data.totalInvoices >= 0 &&
+             isReqNumber(data, 'totalPayments') && data.totalPayments >= 0;
+    }
+
+    function isValidCategory(data) {
+      return isReqString(data, 'userId', 1, 128) &&
+             isReqString(data, 'name', 1, 100) &&
+             isOptString(data, 'description', 400);
+    }
+
+    function isValidCatalogItem(data) {
+      return isReqString(data, 'userId', 1, 128) &&
+             isReqString(data, 'itemCode', 1, 40) &&
+             isReqString(data, 'itemName', 1, 160) &&
+             isOptString(data, 'description', 1000) &&
+             isOptString(data, 'categoryId', 128) &&
+             isOptString(data, 'categoryName', 100) &&
+             isReqString(data, 'unit', 1, 40) &&
+             isReqNumber(data, 'purchasePrice') && data.purchasePrice >= 0 &&
+             isReqNumber(data, 'salePrice') && data.salePrice >= 0 &&
+             isReqNumber(data, 'taxPercentage') && data.taxPercentage >= 0 && data.taxPercentage <= 100 &&
+             data.isActive is bool;
+    }
+
+    function isValidInvoice(data) {
+      return isReqString(data, 'userId', 1, 128) &&
+             isReqString(data, 'invoiceNumber', 1, 60) &&
+             isReqString(data, 'customerId', 1, 128) &&
+             isReqString(data, 'customerName', 1, 160) &&
+             isReqString(data, 'issueDate', 4, 30) &&
+             isReqString(data, 'dueDate', 4, 30) &&
+             isReqNumber(data, 'subtotal') && data.subtotal >= 0 &&
+             isReqNumber(data, 'discount') && data.discount >= 0 &&
+             isReqNumber(data, 'taxAmount') && data.taxAmount >= 0 &&
+             isReqNumber(data, 'netAmount') &&
+             isReqNumber(data, 'totalAmount') &&
+             isReqNumber(data, 'advancePayment') && data.advancePayment >= 0 &&
+             (!('advanceEntries' in data) || (data.advanceEntries is list && data.advanceEntries.size() <= 50)) &&
+             isReqNumber(data, 'previousBalance') &&
+             isReqNumber(data, 'amountPaid') && data.amountPaid >= 0 &&
+             isReqNumber(data, 'remainingDue') &&
+             data.get('paymentStatus', '') in ['paid', 'partial', 'unpaid', 'overdue'] &&
+             data.get('customerCompany', '').size() <= 160 &&
+             data.get('customerAddress', '').size() <= 500 &&
+             data.get('customerPhone', '').size() <= 60 &&
+             data.get('customerEmail', '').size() <= 200 &&
+             data.get('customerNtn', '').size() <= 60 &&
+             data.get('paymentMethod', '').size() <= 40 &&
+             data.get('notes', '').size() <= 2000 &&
+             data.get('sourceQuotationId', '').size() <= 128 &&
+             data.get('signatureBase64', '').size() <= 400000 &&
+             data.get('signedBy', '').size() <= 120 &&
+             data.get('signedAt', '').size() <= 60 &&
+             data.get('stampBase64', '').size() <= 400000 &&
+             data.get('paymentProofBase64', '').size() <= 400000 &&
+             data.get('transactionId', '').size() <= 120 &&
+             data.get('paymentProofProvider', '').size() <= 60 &&
+             data.get('monthKey', '').size() <= 10 &&
+             data.get('yearKey', '').size() <= 10;
+    }
+
+    function isValidInvoiceItem(data) {
+      return isReqString(data, 'userId', 1, 128) &&
+             isReqString(data, 'invoiceId', 1, 128) &&
+             isOptString(data, 'catalogItemId', 128) &&
+             isReqString(data, 'itemName', 1, 200) &&
+             isOptString(data, 'description', 1000) &&
+             isOptString(data, 'unit', 40) &&
+             isReqNumber(data, 'unitPrice') && data.unitPrice >= 0 &&
+             isReqNumber(data, 'quantity') && data.quantity > 0 &&
+             isReqNumber(data, 'lineAmount') && data.lineAmount >= 0 &&
+             data.sortOrder is int && data.sortOrder >= 0;
+    }
+
+    function isValidQuotation(data) {
+      return isReqString(data, 'userId', 1, 128) &&
+             isReqString(data, 'quotationNumber', 1, 60) &&
+             isReqString(data, 'customerId', 1, 128) &&
+             isReqString(data, 'customerName', 1, 160) &&
+             isOptString(data, 'customerCompany', 160) &&
+             isOptString(data, 'customerAddress', 500) &&
+             isOptString(data, 'customerPhone', 60) &&
+             isOptString(data, 'customerEmail', 200) &&
+             isOptString(data, 'customerNtn', 60) &&
+             isReqString(data, 'quotationDate', 4, 30) &&
+             isReqString(data, 'validUntil', 4, 30) &&
+             isReqNumber(data, 'subtotal') && data.subtotal >= 0 &&
+             isReqNumber(data, 'discount') && data.discount >= 0 &&
+             isReqNumber(data, 'taxAmount') && data.taxAmount >= 0 &&
+             isReqNumber(data, 'grandTotal') &&
+             isReqString(data, 'status', 3, 20) &&
+             data.status in ['draft', 'sent', 'pending', 'accepted', 'rejected', 'converted'] &&
+             isOptString(data, 'termsAndConditions', 2000) &&
+             isOptString(data, 'notes', 2000) &&
+             isOptString(data, 'convertedInvoiceId', 128) &&
+             isOptString(data, 'monthKey', 10) &&
+             isOptString(data, 'yearKey', 10);
+    }
+
+    function isValidQuotationItem(data) {
+      return isReqString(data, 'userId', 1, 128) &&
+             isReqString(data, 'quotationId', 1, 128) &&
+             isOptString(data, 'catalogItemId', 128) &&
+             isReqString(data, 'itemName', 1, 200) &&
+             isOptString(data, 'description', 1000) &&
+             isOptString(data, 'unit', 40) &&
+             isReqNumber(data, 'unitPrice') && data.unitPrice >= 0 &&
+             isReqNumber(data, 'quantity') && data.quantity > 0 &&
+             isReqNumber(data, 'lineAmount') && data.lineAmount >= 0 &&
+             data.sortOrder is int && data.sortOrder >= 0;
+    }
+
+    function isValidPayment(data) {
+      return isReqString(data, 'userId', 1, 128) &&
+             isReqString(data, 'invoiceId', 1, 128) &&
+             isReqString(data, 'invoiceNumber', 1, 60) &&
+             isReqString(data, 'customerId', 1, 128) &&
+             isReqString(data, 'customerName', 1, 160) &&
+             isReqNumber(data, 'amount') && data.amount > 0 &&
+             isReqString(data, 'paymentMethod', 2, 40) &&
+             data.paymentMethod in ['Cash', 'Bank Transfer', 'Cheque', 'Online Payment', 'Other'] &&
+             isReqString(data, 'paymentDate', 4, 30) &&
+             isOptString(data, 'referenceNo', 100) &&
+             isOptString(data, 'notes', 1000) &&
+             isOptString(data, 'receiptId', 128) &&
+             isReqString(data, 'receiptNumber', 1, 60);
+    }
+
+    function isValidPaymentReceipt(data) {
+      return isReqString(data, 'userId', 1, 128) &&
+             isReqString(data, 'receiptNumber', 1, 60) &&
+             isReqString(data, 'paymentId', 1, 128) &&
+             isReqString(data, 'invoiceId', 1, 128) &&
+             isReqString(data, 'invoiceNumber', 1, 60) &&
+             isReqString(data, 'customerId', 1, 128) &&
+             isReqString(data, 'customerName', 1, 160) &&
+             isReqNumber(data, 'amountPaid') && data.amountPaid > 0 &&
+             isReqNumber(data, 'remainingBalance') &&
+             isReqString(data, 'paymentMethod', 2, 40) &&
+             isReqString(data, 'paymentDate', 4, 30) &&
+             isOptString(data, 'referenceNo', 100) &&
+             ('createdAt' in data) && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidCustomerLedgerEntry(data) {
+      return isReqString(data, 'userId', 1, 128) &&
+             isReqString(data, 'customerId', 1, 128) &&
+             isReqString(data, 'customerName', 1, 160) &&
+             isReqString(data, 'entryType', 3, 30) &&
+             data.entryType in ['invoice', 'payment', 'opening_balance', 'adjustment'] &&
+             isOptString(data, 'referenceId', 128) &&
+             isReqString(data, 'referenceNumber', 1, 60) &&
+             isOptString(data, 'description', 500) &&
+             isReqNumber(data, 'debitAmount') && data.debitAmount >= 0 &&
+             isReqNumber(data, 'creditAmount') && data.creditAmount >= 0 &&
+             isReqNumber(data, 'runningBalance') &&
+             isReqString(data, 'entryDate', 4, 30) &&
+             ('createdAt' in data) && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidDocumentSequence(data) {
+      return isReqString(data, 'userId', 1, 128) &&
+             isReqString(data, 'docType', 3, 30) &&
+             data.docType in ['invoice', 'quotation', 'receipt', 'customer', 'item'] &&
+             isReqString(data, 'prefix', 1, 20) &&
+             data.nextNumber is int && data.nextNumber >= 1;
+    }
+
+    function isValidActivityLog(data) {
+      return isReqString(data, 'userId', 1, 128) &&
+             isReqString(data, 'actorEmail', 1, 200) &&
+             isReqString(data, 'actorRole', 1, 40) &&
+             isReqString(data, 'action', 1, 80) &&
+             isReqString(data, 'entityType', 1, 60) &&
+             isOptString(data, 'entityId', 128) &&
+             isReqString(data, 'summary', 1, 500) &&
+             isReqString(data, 'timestampStr', 4, 50) &&
+             ('createdAt' in data) && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidCloudBackup(data) {
+      return isReqString(data, 'userId', 1, 128) &&
+             isReqString(data, 'backupDate', 4, 30) &&
+             data.get('backupTimeLabel', '') is string &&
+             isReqString(data, 'backupType', 4, 30) &&
+             data.backupType in ['auto_daily', 'manual_cloud'] &&
+             data.recordCount is int && data.recordCount >= 0 &&
+             data.invoiceCount is int && data.invoiceCount >= 0 &&
+             data.quotationCount is int && data.quotationCount >= 0 &&
+             data.customerCount is int && data.customerCount >= 0 &&
+             isReqString(data, 'payloadJson', 2, 850000) &&
+             ('createdAt' in data) && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidPaymentReminder(data) {
+      return isReqString(data, 'userId', 1, 128) &&
+             isReqString(data, 'invoiceId', 1, 128) &&
+             isReqString(data, 'invoiceNumber', 1, 60) &&
+             isOptString(data, 'customerId', 128) &&
+             isReqString(data, 'customerName', 1, 160) &&
+             isReqString(data, 'channel', 3, 20) &&
+             data.channel in ['email', 'whatsapp', 'local_alert'] &&
+             isReqString(data, 'triggerStage', 3, 20) &&
+             data.triggerStage in ['before_due', 'on_due', 'overdue'] &&
+             data.daysOffset is int &&
+             isOptString(data, 'recipient', 200) &&
+             isOptString(data, 'messagePreview', 1000) &&
+             isReqString(data, 'status', 3, 20) &&
+             data.status in ['sent', 'dismissed'] &&
+             isReqString(data, 'reminderDate', 4, 30) &&
+             ('createdAt' in data) && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- COLLECTION RULES ---
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phone', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming()) &&
+                       isValidUserProfile(incoming());
+      allow update: if isValidId(userId) && (isOwner(userId) || isAdmin()) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsUpdate(incoming(), existing()) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'phone', 'preferredLanguage', 'updatedAt']);
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /roles/{roleId} {
+        allow get: if isValidId(roleId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(roleId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidTimestampsCreate(incoming()) &&
+                         isValidTeamRole(incoming());
+        allow update: if isValidId(roleId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == existing().userId &&
+                         isValidTimestampsUpdate(incoming(), existing()) &&
+                         isValidTeamRole(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'memberName', 'email', 'mobileNumber', 'roleName',
+                           'canManageInvoices', 'canManageQuotations', 'canManagePayments',
+                           'canManageCustomers', 'canManageItems', 'canViewReports',
+                           'canManageSettings', 'isActive', 'updatedAt'
+                         ]);
+        allow delete: if isValidId(roleId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /company_settings/{settingId} {
+        allow get: if isValidId(settingId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(settingId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidTimestampsCreate(incoming()) &&
+                         isValidCompanySettings(incoming());
+        allow update: if isValidId(settingId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == existing().userId &&
+                         isValidTimestampsUpdate(incoming(), existing()) &&
+                         isValidCompanySettings(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'companyName', 'officeAddress', 'email', 'phone', 'ntn',
+                           'bankName', 'branchName', 'accountTitle', 'accountNumber', 'iban',
+                           'upiId', 'paymentQrEnabled', 'customQrCodes', 'defaultQrId',
+                           'paymentInstructions', 'authorizedPerson', 'termsAndConditions',
+                           'agreementStatement', 'logoBase64', 'signatureBase64', 'stampBase64', 'autoAttachStamp',
+                           'titleFontFamily', 'titleFontSize', 'titleFontWeight', 'titleColorHex', 'titleBannerBase64',
+                           'invoiceLayoutStyle', 'invoicePrimaryColorHex', 'invoiceSecondaryColorHex',
+                           'invoiceAccentColorHex', 'invoiceBgTintHex', 'watermarkEnabled',
+                           'autoDailyBackupEnabled', 'backupFrequency', 'backupRetentionDays', 'lastAutoBackupDate',
+                           'lastBackupAt',
+                           'remindersEnabled', 'reminderDaysBefore', 'reminderDaysAfter',
+                           'reminderEmailEnabled', 'reminderWhatsappEnabled',
+                           'reminderEmailTemplate', 'reminderWhatsappTemplate',
+                           'updatedAt'
+                         ]);
+        allow delete: if isValidId(settingId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /customers/{customerId} {
+        allow get: if isValidId(customerId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(customerId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidTimestampsCreate(incoming()) &&
+                         isValidCustomer(incoming());
+        allow update: if isValidId(customerId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == existing().userId &&
+                         isValidTimestampsUpdate(incoming(), existing()) &&
+                         isValidCustomer(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'customerName', 'companyName', 'contactPerson', 'mobileNumber',
+                           'whatsappNumber', 'email', 'address', 'ntn', 'recurring', 'previousBalance',
+                           'totalInvoices', 'totalPayments', 'updatedAt'
+                         ]);
+        allow delete: if isValidId(customerId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /categories/{categoryId} {
+        allow get: if isValidId(categoryId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(categoryId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidTimestampsCreate(incoming()) &&
+                         isValidCategory(incoming());
+        allow update: if isValidId(categoryId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == existing().userId &&
+                         isValidTimestampsUpdate(incoming(), existing()) &&
+                         isValidCategory(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'updatedAt']);
+        allow delete: if isValidId(categoryId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /items/{itemId} {
+        allow get: if isValidId(itemId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(itemId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidTimestampsCreate(incoming()) &&
+                         isValidCatalogItem(incoming());
+        allow update: if isValidId(itemId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == existing().userId &&
+                         isValidTimestampsUpdate(incoming(), existing()) &&
+                         isValidCatalogItem(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'itemCode', 'itemName', 'description', 'categoryId', 'categoryName',
+                           'unit', 'purchasePrice', 'salePrice', 'taxPercentage', 'isActive', 'updatedAt'
+                         ]);
+        allow delete: if isValidId(itemId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /invoices/{invoiceId} {
+        allow get: if isValidId(invoiceId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(invoiceId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidTimestampsCreate(incoming()) &&
+                         isValidInvoice(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId));
+        allow update: if isValidId(invoiceId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().invoiceNumber == existing().invoiceNumber &&
+                         isValidTimestampsUpdate(incoming(), existing()) &&
+                         isValidInvoice(incoming()) &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['amountPaid', 'remainingDue', 'paymentStatus', 'paymentMethod', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['advancePayment', 'advanceEntries', 'amountPaid', 'remainingDue', 'paymentStatus', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['signatureBase64', 'signedBy', 'signedAt', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['stampBase64', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['paymentProofBase64', 'transactionId', 'paymentProofProvider', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'customerId', 'customerName', 'customerCompany', 'customerAddress', 'customerPhone', 'customerEmail', 'customerNtn',
+                             'issueDate', 'dueDate', 'subtotal', 'discount', 'taxAmount', 'netAmount', 'totalAmount',
+                             'advancePayment', 'advanceEntries', 'previousBalance', 'amountPaid', 'remainingDue', 'paymentMethod', 'paymentStatus',
+                             'notes', 'signatureBase64', 'signedBy', 'signedAt', 'stampBase64', 'paymentProofBase64', 'transactionId', 'paymentProofProvider', 'monthKey', 'yearKey', 'updatedAt'
+                           ])
+                         );
+        allow delete: if isValidId(invoiceId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /invoice_items/{itemId} {
+        allow get: if isValidId(itemId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(itemId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidTimestampsCreate(incoming()) &&
+                         isValidInvoiceItem(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/invoices/$(incoming().invoiceId));
+        allow update: if isValidId(itemId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().invoiceId == existing().invoiceId &&
+                         isValidTimestampsUpdate(incoming(), existing()) &&
+                         isValidInvoiceItem(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'catalogItemId', 'itemName', 'description', 'unit', 'unitPrice', 'quantity', 'lineAmount', 'sortOrder', 'updatedAt'
+                         ]);
+        allow delete: if isValidId(itemId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /quotations/{quotationId} {
+        allow get: if isValidId(quotationId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(quotationId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidTimestampsCreate(incoming()) &&
+                         isValidQuotation(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId));
+        allow update: if isValidId(quotationId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().quotationNumber == existing().quotationNumber &&
+                         isValidTimestampsUpdate(incoming(), existing()) &&
+                         isValidQuotation(incoming()) &&
+                         (isAdmin() || existing().status != 'converted') &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'convertedInvoiceId', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'customerId', 'customerName', 'customerCompany', 'customerAddress', 'customerPhone', 'customerEmail', 'customerNtn',
+                             'quotationDate', 'validUntil', 'subtotal', 'discount', 'taxAmount', 'grandTotal', 'status',
+                             'termsAndConditions', 'notes', 'monthKey', 'yearKey', 'updatedAt'
+                           ])
+                         );
+        allow delete: if isValidId(quotationId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /quotation_items/{itemId} {
+        allow get: if isValidId(itemId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(itemId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidTimestampsCreate(incoming()) &&
+                         isValidQuotationItem(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/quotations/$(incoming().quotationId));
+        allow update: if isValidId(itemId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().quotationId == existing().quotationId &&
+                         isValidTimestampsUpdate(incoming(), existing()) &&
+                         isValidQuotationItem(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'catalogItemId', 'itemName', 'description', 'unit', 'unitPrice', 'quantity', 'lineAmount', 'sortOrder', 'updatedAt'
+                         ]);
+        allow delete: if isValidId(itemId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /payments/{paymentId} {
+        allow get: if isValidId(paymentId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(paymentId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidTimestampsCreate(incoming()) &&
+                         isValidPayment(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/invoices/$(incoming().invoiceId)) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId));
+        allow update: if isValidId(paymentId) && isAdmin() &&
+                         incoming().userId == existing().userId &&
+                         isValidTimestampsUpdate(incoming(), existing()) &&
+                         isValidPayment(incoming());
+        allow delete: if isValidId(paymentId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /payment_receipts/{receiptId} {
+        allow get: if isValidId(receiptId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(receiptId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidPaymentReceipt(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/payments/$(incoming().paymentId));
+        allow update, delete: if false;
+      }
+
+      match /customer_ledger/{entryId} {
+        allow get: if isValidId(entryId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(entryId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidCustomerLedgerEntry(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId));
+        allow update, delete: if false;
+      }
+
+      match /document_sequences/{seqId} {
+        allow get: if isValidId(seqId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(seqId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidTimestampsCreate(incoming()) &&
+                         isValidDocumentSequence(incoming());
+        allow update: if isValidId(seqId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().docType == existing().docType &&
+                         isValidTimestampsUpdate(incoming(), existing()) &&
+                         isValidDocumentSequence(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['prefix', 'nextNumber', 'updatedAt']);
+        allow delete: if isValidId(seqId) && isAdmin();
+      }
+
+      match /activity_logs/{logId} {
+        allow get: if isValidId(logId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(logId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidActivityLog(incoming());
+        allow update, delete: if false;
+      }
+
+      match /cloud_backups/{backupId} {
+        allow get: if isValidId(backupId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(backupId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidCloudBackup(incoming());
+        allow update: if false;
+        allow delete: if isValidId(backupId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /payment_reminders/{reminderId} {
+        allow get: if isValidId(reminderId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(reminderId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidPaymentReminder(incoming());
+        allow update: if false;
+        allow delete: if isValidId(reminderId) && (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}
